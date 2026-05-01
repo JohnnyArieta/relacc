@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ReLACC++ - Select Topic</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../../css/dashboard.css" />
+</head>
+<body>
+  <div class="app-layout" id="appLayout">
+    <div id="sidebarContainer"></div>
+    <div class="main-content">
+      <div id="headerContainer"></div>
+      <div class="content-body">
+        <div class="card mb-16">
+          <div class="flex-between mb-16">
+            <div class="card-title" style="margin:0;">Available C++ Topics</div>
+            <span class="badge badge-info">Your Level: <span id="userLevel">1</span></span>
+          </div>
+          <p style="color:var(--text-soft);font-size:13px;">Select a topic to practice. The system will adapt question difficulty to your current level using reinforcement learning.</p>
+        </div>
+        <div class="topic-grid" id="topicGrid">
+          <div class="loading"><div class="spinner"></div>Loading topics...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script type="module">
+    import { requireRole, getUser } from '../../js/auth.js';
+    import { buildSidebar, buildTopbar, setActiveNav, doLogout } from '../../js/layout.js';
+    import { supabase } from '../../js/supabase.js';
+
+    if (!requireRole('student')) throw new Error('Unauthorized');
+    const user = getUser();
+    document.getElementById('userLevel').textContent = user.skill_level || 1;
+    document.getElementById('sidebarContainer').innerHTML = buildSidebar('student');
+    document.getElementById('headerContainer').innerHTML = buildTopbar('Practice');
+    setActiveNav();
+
+    async function loadTopics() {
+      const { data: topics, error } = await supabase.from('topics').select('*').order('topic_id');
+      const { data: config } = await supabase.from('config').select('topicavailability').limit(1);
+      let avail = {};
+      if (config && config[0]) {
+        try { avail = JSON.parse(config[0].topicavailability || '{}'); } catch(e) { avail = {}; }
+      }
+
+      if (error || !topics || topics.length === 0) {
+        document.getElementById('topicGrid').innerHTML = '<div class="card"><p style="color:var(--text-muted);text-align:center;padding:20px;">No topics available yet. Contact your administrator.</p></div>';
+        return;
+      }
+
+      const grid = document.getElementById('topicGrid');
+      grid.innerHTML = topics.map(t => {
+        const enabled = avail[t.topic_id] !== false;
+        return `
+          <div class="topic-card" onclick="window.startTopic(${t.topic_id}, '${t.topic_name.replace(/'/g, "\\'")}', ${user.skill_level || 1})" style="${!enabled ? 'opacity:0.5;pointer-events:none;' : ''}">
+            <h4>${t.topic_name}</h4>
+            <p>${t.description || 'Practice C++ concepts in this topic.'}</p>
+            <div class="topic-meta">
+              <span>Difficulty adapts to your level</span>
+              ${!enabled ? '<span class="badge badge-warning">Disabled</span>' : '<span class="badge badge-green">Active</span>'}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    window.startTopic = (topicId, topicName, difficulty) => {
+      localStorage.setItem('relacc_exercise', JSON.stringify({ topicId, topicName, difficulty, startTime: Date.now() }));
+      window.location.href = `exercise.html?topic=${topicId}`;
+    };
+
+    loadTopics();
+  </script>
+</body>
+</html>

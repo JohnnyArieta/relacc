@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ReLACC++ - Question Bank</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../../css/dashboard.css" />
+</head>
+<body>
+  <div class="app-layout" id="appLayout">
+    <div id="sidebarContainer"></div>
+    <div class="main-content">
+      <div id="headerContainer"></div>
+      <div class="content-body">
+        <div class="flex-between mb-16">
+          <div class="card-title" style="margin:0;">C++ Question Bank</div>
+          <button class="btn btn-primary" id="addQBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Add Question
+          </button>
+        </div>
+        <div class="card mb-16">
+          <div style="display:flex;gap:10px;align-items:center;">
+            <select id="filterTopic" class="form-control" style="width:auto;max-width:200px;">
+              <option value="all">All Topics</option>
+            </select>
+            <select id="filterDiff" class="form-control" style="width:auto;max-width:150px;">
+              <option value="all">All Difficulty</option>
+              <option value="1">Level 1</option><option value="2">Level 2</option><option value="3">Level 3</option><option value="4">Level 4</option><option value="5">Level 5</option>
+            </select>
+          </div>
+        </div>
+        <div class="card">
+          <table class="data-table">
+            <thead><tr><th>ID</th><th>Question</th><th>Topic</th><th>Difficulty</th><th>Answers</th><th>Actions</th></tr></thead>
+            <tbody id="qBody"><tr><td colspan="6" class="loading"><div class="spinner"></div>Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="modal-overlay" id="qModal">
+    <div class="modal-box" style="width:600px;">
+      <div class="modal-header">
+        <h3 id="qModalTitle">Add Question</h3>
+        <button class="modal-close" onclick="document.getElementById('qModal').classList.remove('show')">&times;</button>
+      </div>
+      <form id="questionForm">
+        <input type="hidden" id="editQId" />
+        <div class="form-group"><label>Question Text</label><textarea class="form-control" id="qText" required></textarea></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+          <div class="form-group"><label>Topic</label><select class="form-control" id="qTopic" required></select></div>
+          <div class="form-group"><label>Difficulty (1-5)</label><input class="form-control" id="qDiff" type="number" min="1" max="5" value="1" required /></div>
+        </div>
+        <div class="form-group"><label>Answer A</label><input class="form-control" id="qA" required /></div>
+        <div class="form-group"><label>Answer B</label><input class="form-control" id="qB" required /></div>
+        <div class="form-group"><label>Answer C</label><input class="form-control" id="qC" required /></div>
+        <div class="form-group"><label>Answer D</label><input class="form-control" id="qD" required /></div>
+        <div class="form-group"><label>Correct Answer</label><select class="form-control" id="qCorrect" required><option value="0">A</option><option value="1">B</option><option value="2">C</option><option value="3">D</option></select></div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" onclick="document.getElementById('qModal').classList.remove('show')">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <script type="module">
+    import { requireRole } from '../../js/auth.js';
+    import { buildSidebar, buildTopbar, setActiveNav, doLogout } from '../../js/layout.js';
+    import { supabase } from '../../js/supabase.js';
+
+    if (!requireRole('admin')) throw new Error('Unauthorized');
+    document.getElementById('sidebarContainer').innerHTML = buildSidebar('admin');
+    document.getElementById('headerContainer').innerHTML = buildTopbar('Questions');
+    setActiveNav();
+
+    let allQuestions = [];
+    let topics = [];
+
+    async function loadTopics() {
+      const { data } = await supabase.from('topics').select('*').order('topic_id');
+      topics = data || [];
+      const sel = document.getElementById('filterTopic');
+      const qSel = document.getElementById('qTopic');
+      topics.forEach(t => {
+        sel.innerHTML += `<option value="${t.topic_id}">${t.topic_name}</option>`;
+        qSel.innerHTML += `<option value="${t.topic_id}">${t.topic_name}</option>`;
+      });
+    }
+
+    async function loadQuestions() {
+      const { data } = await supabase.from('questions').select('*, topics(topic_name)').order('question_id');
+      const { data: answers } = await supabase.from('answers').select('*');
+      allQuestions = data || [];
+      const ansMap = {};
+      answers?.forEach(a => { if (!ansMap[a.question_id]) ansMap[a.question_id] = []; ansMap[a.question_id].push(a); });
+      renderQuestions(allQuestions, ansMap);
+    }
+
+    function renderQuestions(questions, ansMap) {
+      document.getElementById('qBody').innerHTML = questions.map(q => {
+        const count = (ansMap[q.question_id] || []).length;
+        const diffClass = q.difficulty_level <= 2 ? 'green' : q.difficulty_level <= 3 ? 'warning' : 'danger';
+        return `<tr>
+          <td>${q.question_id}</td>
+          <td style="max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${q.question_text}</td>
+          <td>${q.topics?.topic_name || '-'}</td>
+          <td><span class="badge badge-${diffClass}">${q.difficulty_level}</span></td>
+          <td>${count}</td>
+          <td>
+            <button class="btn btn-secondary btn-sm" onclick="window.editQuestion(${q.question_id})">Edit</button>
+            <button class="btn btn-danger btn-sm" onclick="window.deleteQuestion(${q.question_id})">Delete</button>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    document.getElementById('filterTopic').addEventListener('change', applyFilters);
+    document.getElementById('filterDiff').addEventListener('change', applyFilters);
+
+    async function applyFilters() {
+      const topicF = document.getElementById('filterTopic').value;
+      const diffF = document.getElementById('filterDiff').value;
+      let filtered = allQuestions;
+      if (topicF !== 'all') filtered = filtered.filter(q => q.topic_id == topicF);
+      if (diffF !== 'all') filtered = filtered.filter(q => q.difficulty_level == diffF);
+      const { data: answers } = await supabase.from('answers').select('*');
+      const ansMap = {};
+      answers?.forEach(a => { if (!ansMap[a.question_id]) ansMap[a.question_id] = []; ansMap[a.question_id].push(a); });
+      renderQuestions(filtered, ansMap);
+    }
+
+    document.getElementById('addQBtn').addEventListener('click', () => {
+      document.getElementById('qModalTitle').textContent = 'Add Question';
+      document.getElementById('editQId').value = '';
+      document.getElementById('questionForm').reset();
+      document.getElementById('qModal').classList.add('show');
+    });
+
+    window.editQuestion = async (id) => {
+      const { data: q } = await supabase.from('questions').select('*').eq('question_id', id).single();
+      const { data: answers } = await supabase.from('answers').select('*').eq('question_id', id).order('answer_id');
+      if (!q) return;
+      document.getElementById('qModalTitle').textContent = 'Edit Question';
+      document.getElementById('editQId').value = q.question_id;
+      document.getElementById('qText').value = q.question_text;
+      document.getElementById('qTopic').value = q.topic_id;
+      document.getElementById('qDiff').value = q.difficulty_level;
+      if (answers && answers.length === 4) {
+        document.getElementById('qA').value = answers[0].answer_text;
+        document.getElementById('qB').value = answers[1].answer_text;
+        document.getElementById('qC').value = answers[2].answer_text;
+        document.getElementById('qD').value = answers[3].answer_text;
+        const correctIdx = answers.findIndex(a => a.is_correct);
+        document.getElementById('qCorrect').value = correctIdx >= 0 ? correctIdx : 0;
+      }
+      document.getElementById('qModal').classList.add('show');
+    };
+
+    window.deleteQuestion = async (id) => {
+      if (!confirm('Delete this question and its answers?')) return;
+      await supabase.from('answers').delete().eq('question_id', id);
+      await supabase.from('questions').delete().eq('question_id', id);
+      loadQuestions();
+    };
+
+    document.getElementById('questionForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('editQId').value;
+      const qData = {
+        question_text: document.getElementById('qText').value.trim(),
+        topic_id: parseInt(document.getElementById('qTopic').value),
+        difficulty_level: parseInt(document.getElementById('qDiff').value),
+      };
+      const correctIdx = parseInt(document.getElementById('qCorrect').value);
+      const answerTexts = [
+        document.getElementById('qA').value.trim(),
+        document.getElementById('qB').value.trim(),
+        document.getElementById('qC').value.trim(),
+        document.getElementById('qD').value.trim(),
+      ];
+
+      let qId;
+      if (id) {
+        qId = parseInt(id);
+        await supabase.from('questions').update(qData).eq('question_id', qId);
+        await supabase.from('answers').delete().eq('question_id', qId);
+      } else {
+        const { data: inserted, error } = await supabase.from('questions').insert([qData]).select().single();
+        if (error) { alert('Error: ' + error.message); return; }
+        qId = inserted.question_id;
+      }
+
+      for (let i = 0; i < 4; i++) {
+        await supabase.from('answers').insert([{ question_id: qId, answer_text: answerTexts[i], is_correct: i === correctIdx ? 1 : 0 }]);
+      }
+
+      document.getElementById('qModal').classList.remove('show');
+      loadQuestions();
+    });
+
+    loadTopics();
+    loadQuestions();
+  </script>
+</body>
+</html>

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ReLACC++ - Teacher Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../../css/dashboard.css" />
+</head>
+<body>
+  <div class="app-layout" id="appLayout">
+    <div id="sidebarContainer"></div>
+    <div class="main-content">
+      <div id="headerContainer"></div>
+      <div class="content-body">
+        <div class="stats-grid" id="statsGrid">
+          <div class="stat-card"><div class="stat-label">Total Students</div><div class="stat-value" id="statStudents">-</div></div>
+          <div class="stat-card"><div class="stat-label">Class Avg Score</div><div class="stat-value" id="statAvg">-</div></div>
+          <div class="stat-card"><div class="stat-label">At-Risk Students</div><div class="stat-value" id="statAtRisk" style="color:var(--danger);">-</div></div>
+          <div class="stat-card"><div class="stat-label">Sections</div><div class="stat-value" id="statSections">-</div></div>
+        </div>
+        <div class="card mb-16">
+          <div class="card-title">At-Risk Students</div>
+          <table class="data-table">
+            <thead><tr><th>Student</th><th>Block</th><th>Avg Score</th><th>Attempts</th><th>Status</th></tr></thead>
+            <tbody id="atRiskBody"><tr><td colspan="5" class="loading"><div class="spinner"></div>Loading...</td></tr></tbody>
+          </table>
+        </div>
+        <div class="card">
+          <div class="card-title">All Students</div>
+          <table class="data-table">
+            <thead><tr><th>Student</th><th>Block</th><th>Level</th><th>Avg Score</th><th>Attempts</th></tr></thead>
+            <tbody id="allBody"><tr><td colspan="5" class="loading"><div class="spinner"></div>Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script type="module">
+    import { requireRole } from '../../js/auth.js';
+    import { buildSidebar, buildTopbar, setActiveNav, doLogout } from '../../js/layout.js';
+    import { getClassStats } from '../../js/engine/tracker.js';
+
+    if (!requireRole('teacher')) throw new Error('Unauthorized');
+    document.getElementById('sidebarContainer').innerHTML = buildSidebar('teacher');
+    document.getElementById('headerContainer').innerHTML = buildTopbar('Dashboard');
+    setActiveNav();
+
+    async function loadDashboard() {
+      const data = await getClassStats();
+      document.getElementById('statStudents').textContent = data.students.length;
+      const avgAll = data.students.length > 0 ? (data.students.reduce((s, st) => s + st.avgScore, 0) / data.students.length).toFixed(2) : '0.00';
+      document.getElementById('statAvg').textContent = avgAll;
+      document.getElementById('statAtRisk').textContent = data.atRisk.length;
+      document.getElementById('statSections').textContent = Object.keys(data.sectionAvg).length;
+
+      const atRiskBody = document.getElementById('atRiskBody');
+      if (data.atRisk.length === 0) {
+        atRiskBody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:20px;">No at-risk students detected.</td></tr>';
+      } else {
+        atRiskBody.innerHTML = data.atRisk.map(s =>
+          `<tr><td><strong>${s.name || s.username}</strong></td><td>${s.block || '-'}</td><td>${s.avgScore.toFixed(2)}</td><td>${s.attempts}</td><td><span class="badge badge-danger">At Risk</span></td></tr>`
+        ).join('');
+      }
+
+      const sorted = [...data.students].sort((a, b) => b.avgScore - a.avgScore);
+      document.getElementById('allBody').innerHTML = sorted.map(s =>
+        `<tr><td>${s.name || s.username}</td><td>${s.block || '-'}</td><td>Level ${s.skill_level || 1}</td><td>${s.avgScore.toFixed(2)}</td><td>${s.attempts}</td></tr>`
+      ).join('');
+    }
+
+    loadDashboard();
+  </script>
+</body>
+</html>

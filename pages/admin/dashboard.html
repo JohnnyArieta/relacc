@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ReLACC++ - Admin Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../../css/dashboard.css" />
+</head>
+<body>
+  <div class="app-layout" id="appLayout">
+    <div id="sidebarContainer"></div>
+    <div class="main-content">
+      <div id="headerContainer"></div>
+      <div class="content-body">
+        <div class="stats-grid">
+          <div class="stat-card"><div class="stat-label">Total Users</div><div class="stat-value" id="statUsers">-</div></div>
+          <div class="stat-card"><div class="stat-label">Total Questions</div><div class="stat-value" id="statQuestions">-</div></div>
+          <div class="stat-card"><div class="stat-label">Total Topics</div><div class="stat-value" id="statTopics">-</div></div>
+          <div class="stat-card"><div class="stat-label">Total Attempts</div><div class="stat-value" id="statAttempts">-</div></div>
+        </div>
+        <div class="card mb-16">
+          <div class="card-title">System Usage by Role</div>
+          <table class="data-table">
+            <thead><tr><th>Role</th><th>Count</th></tr></thead>
+            <tbody id="roleBody"><tr><td colspan="2" class="loading"><div class="spinner"></div>Loading...</td></tr></tbody>
+          </table>
+        </div>
+        <div class="card">
+          <div class="card-title">Recent System Activity</div>
+          <table class="data-table">
+            <thead><tr><th>Date</th><th>Student</th><th>Topic</th><th>Result</th></tr></thead>
+            <tbody id="activityBody"><tr><td colspan="4" class="loading"><div class="spinner"></div>Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script type="module">
+    import { requireRole } from '../../js/auth.js';
+    import { buildSidebar, buildTopbar, setActiveNav, doLogout } from '../../js/layout.js';
+    import { supabase } from '../../js/supabase.js';
+    import { getClassStats } from '../../js/engine/tracker.js';
+
+    if (!requireRole('admin')) throw new Error('Unauthorized');
+    document.getElementById('sidebarContainer').innerHTML = buildSidebar('admin');
+    document.getElementById('headerContainer').innerHTML = buildTopbar('Dashboard');
+    setActiveNav();
+
+    async function loadDashboard() {
+      const { data: users } = await supabase.from('users').select('role');
+      const { data: questions } = await supabase.from('questions').select('question_id');
+      const { data: topics } = await supabase.from('topics').select('topic_id');
+      const { data: results } = await supabase.from('results').select('result_id');
+
+      document.getElementById('statUsers').textContent = users?.length || 0;
+      document.getElementById('statQuestions').textContent = questions?.length || 0;
+      document.getElementById('statTopics').textContent = topics?.length || 0;
+      document.getElementById('statAttempts').textContent = results?.length || 0;
+
+      const roleCount = {};
+      users?.forEach(u => { roleCount[u.role] = (roleCount[u.role] || 0) + 1; });
+      document.getElementById('roleBody').innerHTML = Object.entries(roleCount).map(([role, count]) =>
+        `<tr><td><strong>${role.charAt(0).toUpperCase() + role.slice(1)}</strong></td><td>${count}</td></tr>`
+      ).join('');
+
+      const { data: recent } = await supabase.from('results').select('*, users(name, username), questions(topic_id, topics(topic_name))').order('datetime', { ascending: false }).limit(10);
+      const actBody = document.getElementById('activityBody');
+      if (!recent || recent.length === 0) {
+        actBody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--text-muted);padding:20px;">No activity yet.</td></tr>';
+      } else {
+        actBody.innerHTML = recent.map(r => {
+          const student = r.users?.name || r.users?.username || 'Unknown';
+          const topic = r.questions?.topics?.topic_name || 'N/A';
+          const date = r.datetime ? new Date(r.datetime).toLocaleString() : '-';
+          const resultBadge = r.score >= 1 ? '<span class="badge badge-green">Correct</span>' : '<span class="badge badge-danger">Wrong</span>';
+          return `<tr><td>${date}</td><td>${student}</td><td>${topic}</td><td>${resultBadge}</td></tr>`;
+        }).join('');
+      }
+    }
+
+    loadDashboard();
+  </script>
+</body>
+</html>

@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ReLACC++ Login</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="login.css" />
+</head>
+<body>
+  <main class="page">
+    <section class="left-pane">
+      <div class="left-overlay"></div>
+      <div class="school-brand">
+        <div class="school-logo" aria-hidden="true">
+          <img class="logo-img" src="./124.png" alt="College of Computer Studies logo" />
+        </div>
+        <h2>COLLEGE OF<br />COMPUTER STUDIES</h2>
+      </div>
+    </section>
+
+    <section class="right-pane">
+      <div class="swirl swirl-1"></div>
+      <div class="swirl swirl-2"></div>
+      <div class="login-card">
+        <header class="card-header">
+          <h1>ReLACC++</h1>
+        </header>
+
+        <section class="welcome">
+          <h3>Welcome Back!</h3>
+          <p>Please log in to continue to ReLACC++.</p>
+        </section>
+
+        <form class="login-form" id="loginForm">
+          <span class="role-label">Login as</span>
+          <div class="role-selector" role="radiogroup" aria-label="User type">
+            <input type="radio" id="role-student" name="userRole" value="student" checked />
+            <label for="role-student">Student</label>
+            <input type="radio" id="role-teacher" name="userRole" value="teacher" />
+            <label for="role-teacher">Teacher</label>
+            <input type="radio" id="role-admin" name="userRole" value="admin" />
+            <label for="role-admin">Admin</label>
+          </div>
+
+          <label for="user">Username or Email</label>
+          <div class="input-wrap">
+            <span class="icon-left">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="8" r="4"></circle>
+                <path d="M4 20C5.5 16.5 8.3 15 12 15C15.7 15 18.5 16.5 20 20"></path>
+              </svg>
+            </span>
+            <input id="user" type="text" placeholder="Enter your username or email" required />
+          </div>
+
+          <label for="password">Password</label>
+          <div class="input-wrap">
+            <span class="icon-left">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="5" y="11" width="14" height="10" rx="2"></rect>
+                <path d="M8 11V8A4 4 0 0 1 16 8V11"></path>
+              </svg>
+            </span>
+            <input id="password" type="password" placeholder="Enter your password" required />
+            <button type="button" class="eye-btn" id="togglePassword" aria-label="Show password">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M2 12S5.5 6.5 12 6.5S22 12 22 12S18.5 17.5 12 17.5S2 12 2 12Z"></path>
+                <circle cx="12" cy="12" r="2.5"></circle>
+              </svg>
+            </button>
+          </div>
+
+          <a href="#" class="forgot">Forgot Password?</a>
+
+          <button class="login-btn" type="submit" id="loginBtn">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M8 7V5.5A2.5 2.5 0 0 1 10.5 3H19A2 2 0 0 1 21 5V19A2 2 0 0 1 19 21H10.5A2.5 2.5 0 0 1 8 18.5V17"></path>
+              <path d="M3 12H14"></path>
+              <path d="M10 8L14 12L10 16"></path>
+            </svg>
+            Log In
+          </button>
+        </form>
+
+        <div class="divider"><span>or</span></div>
+        <p class="signup">
+          Don't have an account?
+          <a href="pages/signup.html" id="goSignup">Sign up!</a>
+        </p>
+      </div>
+
+      <footer class="footer">
+        &copy; 2025 ReLACC++ | College of Computer Studies<br />
+        All rights reserved.
+      </footer>
+    </section>
+  </main>
+  <script src="js/login.js"></script>
+ </body>
+ </html>

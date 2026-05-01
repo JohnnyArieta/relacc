@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ReLACC++ - Reports</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../../css/dashboard.css" />
+</head>
+<body>
+  <div class="app-layout" id="appLayout">
+    <div id="sidebarContainer"></div>
+    <div class="main-content">
+      <div id="headerContainer"></div>
+      <div class="content-body">
+        <div class="card mb-16">
+          <div class="flex-between mb-16">
+            <div class="card-title" style="margin:0;">Class Performance Report</div>
+            <div style="display:flex;gap:10px;align-items:center;">
+              <select id="blockFilter" class="form-control" style="width:auto;">
+                <option value="all">All Sections</option>
+              </select>
+              <button class="btn btn-secondary" id="exportBtn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                Export CSV
+              </button>
+            </div>
+          </div>
+          <table class="data-table">
+            <thead><tr><th>Student</th><th>Block</th><th>Level</th><th>Avg Score</th><th>Attempts</th><th>Status</th></tr></thead>
+            <tbody id="reportBody"><tr><td colspan="6" class="loading"><div class="spinner"></div>Loading...</td></tr></tbody>
+          </table>
+        </div>
+        <div class="card">
+          <div class="card-title">Section Summary</div>
+          <table class="data-table">
+            <thead><tr><th>Section</th><th>Students</th><th>Avg Score</th></tr></thead>
+            <tbody id="sectionBody"><tr><td colspan="3" class="loading"><div class="spinner"></div>Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script type="module">
+    import { requireRole } from '../../js/auth.js';
+    import { buildSidebar, buildTopbar, setActiveNav, doLogout } from '../../js/layout.js';
+    import { getClassStats } from '../../js/engine/tracker.js';
+
+    if (!requireRole('teacher')) throw new Error('Unauthorized');
+    document.getElementById('sidebarContainer').innerHTML = buildSidebar('teacher');
+    document.getElementById('headerContainer').innerHTML = buildTopbar('Reports');
+    setActiveNav();
+
+    let allData = null;
+
+    async function loadReports() {
+      allData = await getClassStats();
+      const blocks = [...new Set(allData.students.map(s => s.block).filter(Boolean))];
+      const sel = document.getElementById('blockFilter');
+      blocks.forEach(b => {
+        const opt = document.createElement('option');
+        opt.value = b; opt.textContent = b; sel.appendChild(opt);
+      });
+
+      renderReport(allData.students);
+      document.getElementById('sectionBody').innerHTML = Object.entries(allData.sectionAvg).map(([block, data]) =>
+        `<tr><td><strong>${block}</strong></td><td>${data.count}</td><td>${data.avg.toFixed(2)}</td></tr>`
+      ).join('');
+    }
+
+    function renderReport(students) {
+      const sorted = [...students].sort((a, b) => b.avgScore - a.avgScore);
+      document.getElementById('reportBody').innerHTML = sorted.map(s => {
+        const status = s.avgScore >= 0.7 ? '<span class="badge badge-green">Good</span>' : s.avgScore >= 0.5 ? '<span class="badge badge-warning">Average</span>' : '<span class="badge badge-danger">At Risk</span>';
+        return `<tr><td>${s.name || s.username}</td><td>${s.block || '-'}</td><td>Level ${s.skill_level || 1}</td><td>${s.avgScore.toFixed(2)}</td><td>${s.attempts}</td><td>${status}</td></tr>`;
+      }).join('');
+    }
+
+    document.getElementById('blockFilter').addEventListener('change', (e) => {
+      const block = e.target.value;
+      renderReport(block === 'all' ? allData.students : allData.students.filter(s => s.block === block));
+    });
+
+    document.getElementById('exportBtn').addEventListener('click', () => {
+      if (!allData || allData.students.length === 0) return;
+      let csv = 'Student,Block,Level,Avg Score,Attempts,Status\n';
+      allData.students.forEach(s => {
+        const status = s.avgScore >= 0.7 ? 'Good' : s.avgScore >= 0.5 ? 'Average' : 'At Risk';
+        csv += `"${s.name || s.username}","${s.block || '-'}","${s.skill_level || 1}","${s.avgScore.toFixed(2)}","${s.attempts}","${status}"\n`;
+      });
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `relacc_report_${new Date().toISOString().split('T')[0]}.csv`;
+      a.click(); URL.revokeObjectURL(url);
+    });
+
+    loadReports();
+  </script>
+</body>
+</html>

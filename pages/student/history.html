@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ReLACC++ - History</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../../css/dashboard.css" />
+</head>
+<body>
+  <div class="app-layout" id="appLayout">
+    <div id="sidebarContainer"></div>
+    <div class="main-content">
+      <div id="headerContainer"></div>
+      <div class="content-body">
+        <div class="card">
+          <div class="card-title">Activity History</div>
+          <table class="data-table">
+            <thead><tr><th>Date</th><th>Topic</th><th>Difficulty</th><th>Result</th><th>Time</th></tr></thead>
+            <tbody id="historyBody"><tr><td colspan="5" class="loading"><div class="spinner"></div>Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script type="module">
+    import { requireRole, getUser } from '../../js/auth.js';
+    import { buildSidebar, buildTopbar, setActiveNav, doLogout } from '../../js/layout.js';
+    import { getUserStats } from '../../js/engine/tracker.js';
+
+    if (!requireRole('student')) throw new Error('Unauthorized');
+    const user = getUser();
+    document.getElementById('sidebarContainer').innerHTML = buildSidebar('student');
+    document.getElementById('headerContainer').innerHTML = buildTopbar('History');
+    setActiveNav();
+
+    async function loadHistory() {
+      const stats = await getUserStats(user.user_id);
+      const tbody = document.getElementById('historyBody');
+
+      if (stats.recentResults.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:20px;">No history yet. Start practicing to see your activity.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = stats.recentResults.map(r => {
+        const topic = r.questions?.topics?.topic_name || 'N/A';
+        const diff = r.questions?.difficulty_level || '-';
+        const time = r.time_spent ? `${Math.round(r.time_spent)}s` : '-';
+        const date = r.datetime ? new Date(r.datetime).toLocaleString() : '-';
+        const scoreBadge = r.score >= 1 ? '<span class="badge badge-green">Correct</span>' : '<span class="badge badge-danger">Wrong</span>';
+        return `<tr><td>${date}</td><td>${topic}</td><td>${diff}</td><td>${scoreBadge}</td><td>${time}</td></tr>`;
+      }).join('');
+    }
+
+    loadHistory();
+  </script>
+</body>
+</html>

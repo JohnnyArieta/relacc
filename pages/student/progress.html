@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ReLACC++ - Progress</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../../css/dashboard.css" />
+</head>
+<body>
+  <div class="app-layout" id="appLayout">
+    <div id="sidebarContainer"></div>
+    <div class="main-content">
+      <div id="headerContainer"></div>
+      <div class="content-body">
+        <div class="stats-grid" id="statsGrid">
+          <div class="stat-card"><div class="stat-label">Your Level</div><div class="stat-value" id="statLevel">-</div></div>
+          <div class="stat-card"><div class="stat-label">Total Attempts</div><div class="stat-value" id="statAttempts">-</div></div>
+          <div class="stat-card"><div class="stat-label">Average Score</div><div class="stat-value" id="statAvg">-</div></div>
+          <div class="stat-card"><div class="stat-label">Time Practiced</div><div class="stat-value" id="statTime">-</div></div>
+        </div>
+        <div class="card mb-16">
+          <div class="card-title">Topic Mastery</div>
+          <table class="data-table">
+            <thead><tr><th>Topic</th><th>Attempts</th><th>Correct</th><th>Accuracy</th><th>Mastery</th></tr></thead>
+            <tbody id="masteryBody"><tr><td colspan="5" class="loading"><div class="spinner"></div>Loading...</td></tr></tbody>
+          </table>
+        </div>
+        <div class="card">
+          <div class="card-title">Class Ranking</div>
+          <table class="data-table">
+            <thead><tr><th>Rank</th><th>Student</th><th>Block</th><th>Avg Score</th></tr></thead>
+            <tbody id="rankBody"><tr><td colspan="4" class="loading"><div class="spinner"></div>Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script type="module">
+    import { requireRole, getUser } from '../../js/auth.js';
+    import { buildSidebar, buildTopbar, setActiveNav, doLogout } from '../../js/layout.js';
+    import { getUserStats, getClassStats } from '../../js/engine/tracker.js';
+
+    if (!requireRole('student')) throw new Error('Unauthorized');
+    const user = getUser();
+    document.getElementById('sidebarContainer').innerHTML = buildSidebar('student');
+    document.getElementById('headerContainer').innerHTML = buildTopbar('Progress');
+    setActiveNav();
+
+    async function loadProgress() {
+      const stats = await getUserStats(user.user_id);
+      document.getElementById('statLevel').textContent = `Level ${user.skill_level || 1}`;
+      document.getElementById('statAttempts').textContent = stats.totalAttempts;
+      document.getElementById('statAvg').textContent = stats.avgScore.toFixed(2);
+      const hrs = Math.floor(stats.totalTime / 3600);
+      const mins = Math.floor((stats.totalTime % 3600) / 60);
+      document.getElementById('statTime').textContent = hrs > 0 ? `${hrs}h ${mins}m` : `${mins}m`;
+
+      const tbody = document.getElementById('masteryBody');
+      if (stats.topicMastery.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:20px;">No data yet. Complete some exercises!</td></tr>';
+      } else {
+        tbody.innerHTML = stats.topicMastery.map(t => {
+          const pct = t.accuracy;
+          const badgeClass = pct >= 70 ? 'badge-green' : pct >= 40 ? 'badge-warning' : 'badge-danger';
+          const masteryLabel = pct >= 70 ? 'Proficient' : pct >= 40 ? 'Developing' : 'Needs Work';
+          return `<tr><td><strong>${t.name}</strong></td><td>${t.total}</td><td>${t.correct}</td><td>${pct}%</td><td><span class="badge ${badgeClass}">${masteryLabel}</span></td></tr>`;
+        }).join('');
+      }
+
+      const classData = await getClassStats();
+      const sorted = [...classData.students].sort((a, b) => b.avgScore - a.avgScore);
+      const myIdx = sorted.findIndex(s => s.user_id === user.user_id);
+
+      const rankBody = document.getElementById('rankBody');
+      const show = sorted.slice(0, 20);
+      rankBody.innerHTML = show.map((s, i) => {
+        const isMe = s.user_id === user.user_id;
+        return `<tr style="${isMe ? 'background:var(--green-light);font-weight:600;' : ''}"><td>${i + 1}</td><td>${s.name || s.username}</td><td>${s.block || '-'}</td><td>${s.avgScore.toFixed(2)}</td></tr>`;
+      }).join('');
+
+      if (myIdx >= 20) {
+        const myScore = (classData.students.find(s => s.user_id === user.user_id)?.avgScore || 0).toFixed(2);
+        rankBody.innerHTML += `<tr style="background:var(--green-light);font-weight:600;"><td>${myIdx + 1}</td><td>${user.name || user.username}</td><td>${user.block || '-'}</td><td>${myScore}</td></tr>`;
+      }
+    }
+
+    loadProgress();
+  </script>
+</body>
+</html>

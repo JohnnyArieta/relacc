@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ReLACC++ - Topic Management</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../../css/dashboard.css" />
+</head>
+<body>
+  <div class="app-layout" id="appLayout">
+    <div id="sidebarContainer"></div>
+    <div class="main-content">
+      <div id="headerContainer"></div>
+      <div class="content-body">
+        <div class="flex-between mb-16">
+          <div class="card-title" style="margin:0;">C++ Topics</div>
+          <button class="btn btn-primary" id="addTopicBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Add Topic
+          </button>
+        </div>
+        <div class="card">
+          <table class="data-table">
+            <thead><tr><th>ID</th><th>Topic Name</th><th>Description</th><th>Actions</th></tr></thead>
+            <tbody id="topicBody"><tr><td colspan="4" class="loading"><div class="spinner"></div>Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="modal-overlay" id="topicModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="topicModalTitle">Add Topic</h3>
+        <button class="modal-close" onclick="document.getElementById('topicModal').classList.remove('show')">&times;</button>
+      </div>
+      <form id="topicForm">
+        <input type="hidden" id="editTopicId" />
+        <div class="form-group"><label>Topic Name</label><input class="form-control" id="topicName" required /></div>
+        <div class="form-group"><label>Description</label><textarea class="form-control" id="topicDesc"></textarea></div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" onclick="document.getElementById('topicModal').classList.remove('show')">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <script type="module">
+    import { requireAuth } from '../../js/auth.js';
+    import { buildSidebar, buildTopbar, setActiveNav, doLogout } from '../../js/layout.js';
+    import { supabase } from '../../js/supabase.js';
+
+    if (!requireAuth()) throw new Error('Unauthorized');
+    document.getElementById('sidebarContainer').innerHTML = buildSidebar('admin');
+    document.getElementById('headerContainer').innerHTML = buildTopbar('Topics');
+    setActiveNav();
+
+    async function loadTopics() {
+      const { data, error } = await supabase.from('topics').select('*').order('topic_id');
+      if (error) return;
+      document.getElementById('topicBody').innerHTML = data.map(t =>
+        `<tr>
+          <td>${t.topic_id}</td>
+          <td><strong>${t.topic_name}</strong></td>
+          <td>${t.description || '-'}</td>
+          <td>
+            <button class="btn btn-secondary btn-sm" onclick="window.editTopic(${t.topic_id})">Edit</button>
+            <button class="btn btn-danger btn-sm" onclick="window.deleteTopic(${t.topic_id})">Delete</button>
+          </td>
+        </tr>`
+      ).join('');
+    }
+
+    document.getElementById('addTopicBtn').addEventListener('click', () => {
+      document.getElementById('topicModalTitle').textContent = 'Add Topic';
+      document.getElementById('editTopicId').value = '';
+      document.getElementById('topicForm').reset();
+      document.getElementById('topicModal').classList.add('show');
+    });
+
+    window.editTopic = async (id) => {
+      const { data } = await supabase.from('topics').select('*').eq('topic_id', id).single();
+      if (!data) return;
+      document.getElementById('topicModalTitle').textContent = 'Edit Topic';
+      document.getElementById('editTopicId').value = data.topic_id;
+      document.getElementById('topicName').value = data.topic_name;
+      document.getElementById('topicDesc').value = data.description || '';
+      document.getElementById('topicModal').classList.add('show');
+    };
+
+    window.deleteTopic = async (id) => {
+      if (!confirm('Delete this topic? All associated questions will also be deleted.')) return;
+      const { data: questions } = await supabase.from('questions').select('question_id').eq('topic_id', id);
+      if (questions && questions.length > 0) {
+        for (const q of questions) {
+          await supabase.from('answers').delete().eq('question_id', q.question_id);
+        }
+        await supabase.from('questions').delete().eq('topic_id', id);
+      }
+      await supabase.from('topics').delete().eq('topic_id', id);
+      loadTopics();
+    };
+
+    document.getElementById('topicForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('editTopicId').value;
+      const payload = {
+        topic_name: document.getElementById('topicName').value.trim(),
+        description: document.getElementById('topicDesc').value.trim(),
+      };
+      if (id) {
+        await supabase.from('topics').update(payload).eq('topic_id', parseInt(id));
+      } else {
+        const { error } = await supabase.from('topics').insert([payload]);
+        if (error) { alert('Error: ' + error.message); return; }
+      }
+      document.getElementById('topicModal').classList.remove('show');
+      loadTopics();
+    });
+
+    loadTopics();
+  </script>
+</body>
+</html>

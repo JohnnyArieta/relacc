@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ReLACC++ - User Management</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../../css/dashboard.css" />
+</head>
+<body>
+  <div class="app-layout" id="appLayout">
+    <div id="sidebarContainer"></div>
+    <div class="main-content">
+      <div id="headerContainer"></div>
+      <div class="content-body">
+        <div class="flex-between mb-16">
+          <div class="card-title" style="margin:0;">User Accounts</div>
+          <button class="btn btn-primary" id="addUserBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Add User
+          </button>
+        </div>
+        <div class="card">
+          <table class="data-table">
+            <thead><tr><th>Name</th><th>Username</th><th>Email</th><th>Role</th><th>Block</th><th>Level</th><th>Actions</th></tr></thead>
+            <tbody id="usersBody"><tr><td colspan="7" class="loading"><div class="spinner"></div>Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="modal-overlay" id="userModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="modalTitle">Add User</h3>
+        <button class="modal-close" onclick="document.getElementById('userModal').classList.remove('show')">&times;</button>
+      </div>
+      <form id="userForm">
+        <input type="hidden" id="editUserId" />
+        <div class="form-group"><label>Full Name</label><input class="form-control" id="userName" required /></div>
+        <div class="form-group"><label>Username</label><input class="form-control" id="userUsername" required /></div>
+        <div class="form-group"><label>Email</label><input class="form-control" id="userEmail" type="email" required /></div>
+        <div class="form-group"><label>Password</label><input class="form-control" id="userPassword" type="password" placeholder="Leave blank to keep current when editing" /></div>
+        <div class="form-group"><label>Role</label><select class="form-control" id="userRole" required><option value="student">Student</option><option value="teacher">Teacher</option><option value="admin">Admin</option></select></div>
+        <div class="form-group"><label>Block / Section</label><input class="form-control" id="userBlock" /></div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" onclick="document.getElementById('userModal').classList.remove('show')">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <script type="module">
+    import { requireRole } from '../../js/auth.js';
+    import { buildSidebar, buildTopbar, setActiveNav, doLogout } from '../../js/layout.js';
+    import { supabase } from '../../js/supabase.js';
+
+    if (!requireRole('admin')) throw new Error('Unauthorized');
+    document.getElementById('sidebarContainer').innerHTML = buildSidebar('admin');
+    document.getElementById('headerContainer').innerHTML = buildTopbar('Users');
+    setActiveNav();
+
+    async function loadUsers() {
+      const { data, error } = await supabase.from('users').select('*').order('user_id');
+      if (error) return;
+      document.getElementById('usersBody').innerHTML = data.map(u =>
+        `<tr>
+          <td><strong>${u.name || '-'}</strong></td>
+          <td>${u.username}</td>
+          <td>${u.email || '-'}</td>
+          <td><span class="badge badge-${u.role === 'admin' ? 'danger' : u.role === 'teacher' ? 'info' : 'green'}">${u.role}</span></td>
+          <td>${u.block || '-'}</td>
+          <td>${u.skill_level || 1}</td>
+          <td>
+            <button class="btn btn-secondary btn-sm" onclick="window.editUser(${u.user_id})">Edit</button>
+            <button class="btn btn-danger btn-sm" onclick="window.deleteUser(${u.user_id})">Delete</button>
+          </td>
+        </tr>`
+      ).join('');
+    }
+
+    document.getElementById('addUserBtn').addEventListener('click', () => {
+      document.getElementById('modalTitle').textContent = 'Add User';
+      document.getElementById('editUserId').value = '';
+      document.getElementById('userForm').reset();
+      document.getElementById('userModal').classList.add('show');
+    });
+
+    window.editUser = async (id) => {
+      const { data } = await supabase.from('users').select('*').eq('user_id', id).single();
+      if (!data) return;
+      document.getElementById('modalTitle').textContent = 'Edit User';
+      document.getElementById('editUserId').value = data.user_id;
+      document.getElementById('userName').value = data.name || '';
+      document.getElementById('userUsername').value = data.username || '';
+      document.getElementById('userEmail').value = data.email || '';
+      document.getElementById('userPassword').value = '';
+      document.getElementById('userRole').value = data.role;
+      document.getElementById('userBlock').value = data.block || '';
+      document.getElementById('userModal').classList.add('show');
+    };
+
+    window.deleteUser = async (id) => {
+      if (!confirm('Delete this user? This cannot be undone.')) return;
+      await supabase.from('users').delete().eq('user_id', id);
+      loadUsers();
+    };
+
+    document.getElementById('userForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('editUserId').value;
+      const payload = {
+        name: document.getElementById('userName').value.trim(),
+        username: document.getElementById('userUsername').value.trim(),
+        email: document.getElementById('userEmail').value.trim(),
+        role: document.getElementById('userRole').value,
+        block: document.getElementById('userBlock').value.trim(),
+      };
+      const pwd = document.getElementById('userPassword').value;
+      if (pwd) payload.password = pwd;
+
+      if (id) {
+        await supabase.from('users').update(payload).eq('user_id', parseInt(id));
+      } else {
+        if (!pwd) { alert('Password is required for new users.'); return; }
+        payload.skill_level = 1;
+        const { error } = await supabase.from('users').insert([payload]);
+        if (error) { alert('Error: ' + error.message); return; }
+      }
+
+      document.getElementById('userModal').classList.remove('show');
+      loadUsers();
+    });
+
+    loadUsers();
+  </script>
+</body>
+</html>

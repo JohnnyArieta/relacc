@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ReLACC++ - Student Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../../css/dashboard.css" />
+</head>
+<body>
+  <div class="app-layout" id="appLayout">
+    <div id="sidebarContainer"></div>
+    <div class="main-content">
+      <div id="headerContainer"></div>
+      <div class="content-body">
+        <div class="stats-grid" id="statsGrid">
+          <div class="stat-card"><div class="stat-label">Current Level</div><div class="stat-value" id="statLevel">-</div></div>
+          <div class="stat-card"><div class="stat-label">Total Attempts</div><div class="stat-value" id="statAttempts">-</div></div>
+          <div class="stat-card"><div class="stat-label">Average Score</div><div class="stat-value" id="statAvg">-</div></div>
+          <div class="stat-card"><div class="stat-label">Accuracy</div><div class="stat-value" id="statAccuracy">-</div></div>
+        </div>
+        <div class="card mb-16">
+          <div class="card-title">Quick Start Practice</div>
+          <p style="color:var(--text-soft);margin-bottom:14px;">Choose a C++ topic to start practicing. The system will adapt questions to your skill level.</p>
+          <button class="btn btn-primary" onclick="window.location.href='topics.html'">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            Start Practicing
+          </button>
+        </div>
+        <div class="card">
+          <div class="card-title">Recent Activity</div>
+          <table class="data-table">
+            <thead><tr><th>Topic</th><th>Difficulty</th><th>Score</th><th>Date</th></tr></thead>
+            <tbody id="recentBody"><tr><td colspan="4" class="loading"><div class="spinner"></div>Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script type="module">
+    import { requireRole, getUser } from '../../js/auth.js';
+    import { buildSidebar, buildTopbar, setActiveNav, doLogout } from '../../js/layout.js';
+    import { getUserStats } from '../../js/engine/tracker.js';
+
+    if (!requireRole('student')) throw new Error('Unauthorized');
+    const user = getUser();
+    document.getElementById('sidebarContainer').innerHTML = buildSidebar('student');
+    document.getElementById('headerContainer').innerHTML = buildTopbar('Dashboard');
+    setActiveNav();
+
+    document.getElementById('statLevel').textContent = `Level ${user.skill_level || 1}`;
+
+    async function loadDashboard() {
+      const stats = await getUserStats(user.user_id);
+      document.getElementById('statAttempts').textContent = stats.totalAttempts;
+      document.getElementById('statAvg').textContent = stats.avgScore.toFixed(2);
+      const correctCount = stats.recentResults.filter(r => r.score >= 1).length;
+      document.getElementById('statAccuracy').textContent = stats.totalAttempts > 0 ? `${Math.round((correctCount / stats.totalAttempts) * 100)}%` : '0%';
+
+      const tbody = document.getElementById('recentBody');
+      if (stats.recentResults.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--text-muted);padding:20px;">No activity yet. Start practicing!</td></tr>';
+        return;
+      }
+      tbody.innerHTML = stats.recentResults.map(r => {
+        const topic = r.questions?.topics?.topic_name || 'N/A';
+        const diff = r.questions?.difficulty_level || '-';
+        const date = r.datetime ? new Date(r.datetime).toLocaleDateString() : '-';
+        const scoreBadge = r.score >= 1 ? '<span class="badge badge-green">Correct</span>' : '<span class="badge badge-danger">Wrong</span>';
+        return `<tr><td>${topic}</td><td>${diff}</td><td>${scoreBadge}</td><td>${date}</td></tr>`;
+      }).join('');
+    }
+
+    loadDashboard();
+  </script>
+</body>
+</html>

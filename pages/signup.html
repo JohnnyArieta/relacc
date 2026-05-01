@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ReLACC++ Sign Up</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../login.css" />
+  <style>
+    .signup-form { display: flex; flex-direction: column; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .input-wrap { margin-bottom: 12px; }
+    .login-form label { margin-bottom: 6px; font-size: 14px; }
+    .signup-btn {
+      border: 0; border-radius: 9px; height: 44px;
+      background: linear-gradient(180deg, #1d8538, #17752f);
+      color: #fff; font-size: 16px; font-weight: 700;
+      cursor: pointer; margin-top: 4px;
+    }
+    .signup-btn:hover { opacity: 0.92; }
+    .login-link { margin: 0; text-align: center; color: #2d3540; font-size: 15px; }
+    .login-link a { color: #126f2b; font-weight: 800; text-decoration: none; }
+    .login-card { width: 540px; }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <section class="left-pane">
+      <div class="left-overlay"></div>
+      <div class="school-brand">
+        <div class="school-logo" aria-hidden="true">
+          <img class="logo-img" src="../124.png" alt="College of Computer Studies logo" />
+        </div>
+        <h2>COLLEGE OF<br />COMPUTER STUDIES</h2>
+      </div>
+    </section>
+    <section class="right-pane">
+      <div class="swirl swirl-1"></div>
+      <div class="swirl swirl-2"></div>
+      <div class="login-card">
+        <header class="card-header">
+          <h1>ReLACC++</h1>
+        </header>
+        <section class="welcome">
+          <h3>Create Account</h3>
+          <p>Register as a Student to get started.</p>
+        </section>
+        <form class="signup-form" id="signupForm">
+          <label for="fullName">Full Name</label>
+          <div class="input-wrap">
+            <span class="icon-left">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20C5.5 16.5 8.3 15 12 15C15.7 15 18.5 16.5 20 20"/></svg>
+            </span>
+            <input id="fullName" type="text" placeholder="Juan Dela Cruz" required />
+          </div>
+          <div class="form-row">
+            <div>
+              <label for="username">Username</label>
+              <div class="input-wrap">
+                <input id="username" type="text" placeholder="jdelacruz" required style="padding-left:12px;" />
+              </div>
+            </div>
+            <div>
+              <label for="email">Email</label>
+              <div class="input-wrap">
+                <input id="email" type="email" placeholder="juan@mail.com" required style="padding-left:12px;" />
+              </div>
+            </div>
+          </div>
+          <div class="form-row">
+            <div>
+              <label for="password">Password</label>
+              <div class="input-wrap">
+                <input id="password" type="password" placeholder="Min 6 characters" required style="padding-left:12px;" />
+              </div>
+            </div>
+            <div>
+              <label for="block">Block / Section</label>
+              <div class="input-wrap">
+                <input id="block" type="text" placeholder="CCS-101" required style="padding-left:12px;" />
+              </div>
+            </div>
+          </div>
+          <button class="signup-btn" type="submit" id="signupBtn">Sign Up</button>
+        </form>
+        <div class="divider"><span>or</span></div>
+        <p class="login-link">Already have an account? <a href="../login.html">Log in!</a></p>
+      </div>
+      <footer class="footer">
+        &copy; 2025 ReLACC++ | College of Computer Studies<br />All rights reserved.
+      </footer>
+    </section>
+  </main>
+  <script src="../js/signup.js"></script>
+</body>
+</html>
